@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>게임 데이터 수치 이상값 검사기 v3</title>
+<style>
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f6f7fb;margin:0;color:#222}
+.wrap{max-width:1400px;margin:0 auto;padding:28px}
+h1{font-size:26px;margin:0 0 8px}.desc{color:#666;line-height:1.55}
+.panel{background:white;border:1px solid #d9dde7;border-radius:14px;padding:16px;margin-bottom:16px}
+textarea{width:100%;height:165px;box-sizing:border-box;padding:12px;border:1px solid #cbd1dc;border-radius:10px;font-size:14px;resize:vertical}
+.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+button{border:0;border-radius:9px;padding:10px 16px;cursor:pointer;font-weight:700;background:#2f6fed;color:white}
+button.secondary{background:#555}button.ghost{background:#eef2ff;color:#2444a5}
+input[type=number],input[type=text]{padding:7px;border:1px solid #cbd1dc;border-radius:7px}input[type=number]{width:76px}input[type=text]{width:420px;max-width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button{background:#e8ecf7;color:#334}.tabs button.active{background:#2f6fed;color:white}
+.mode{display:none}.mode.active{display:block}
+.table-box{overflow:auto;background:white;border:1px solid #d9dde7;border-radius:12px;max-height:620px;margin-top:10px}
+table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}
+th,td{border:1px solid #e4e7ee;padding:7px 9px;white-space:nowrap;text-align:right;vertical-align:top}
+th{background:#f0f3f8;position:sticky;top:0;z-index:3;text-align:center}.row-label{position:sticky;left:0;background:#f7f8fb;z-index:4;text-align:center;font-weight:700}
+.anomaly{background:#ffe1e1;color:#b00020;font-weight:800;outline:2px solid #e53935}.soft{background:#fff3cd;color:#8a5a00;font-weight:700}
+.changed{background:#eaf1ff;color:#1f4fbf;font-weight:700}.excluded{background:#f2f2f2;color:#999}.nonnum{color:#777;text-align:left}
+.reason{display:block;margin-top:3px;font-size:11px;font-weight:600}.meta{display:block;margin-top:4px;font-size:11px;color:#667;font-weight:500}
+.tag{display:inline-block;padding:3px 8px;margin:2px;border-radius:999px;font-size:12px;border:1px solid #d9dde7;background:#f7f8fb}
+.tag.ok{background:#e8f5e9;color:#1b5e20}.tag.warn{background:#fff3cd;color:#8a5a00}.tag.blue{background:#eaf1ff;color:#1f4fbf}
+.help{color:#666;font-size:13px;line-height:1.55;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>게임 데이터 수치 이상값 검사기 v3</h1>
+<p class="desc">엑셀/구글 스프레드시트 데이터를 그대로 붙여넣어 수치 이상값을 검사합니다. v3에서는 검사 제외 컬럼, 이상값만 보기, 수정 전/후 비교 기능을 추가했습니다.</p>
+
+<div class="panel">
+ <div class="tabs">
+  <button id="tabSingle" class="active" onclick="switchMode('single')">단일 데이터 검사</button>
+  <button id="tabCompare" onclick="switchMode('compare')">수정 전/후 비교</button>
+ </div>
+ <div class="controls">
+  <label><input id="hasHeader" type="checkbox" checked> 첫 행을 열 제목으로 사용</label>
+  <label>민감도 <input id="sensitivity" type="number" min="1" max="5" step="0.5" value="3"></label>
+  <label>급격한 변경률 기준(%) <input id="changeThreshold" type="number" min="1" step="1" value="50"></label>
+ </div>
+ <div class="controls">
+  <label>검사 제외 컬럼 키워드 <input id="excludeKeywords" type="text" value="id, ID, 아이디, 인덱스, index, 번호, code, 코드, no, No, 스킬ID, 아이템ID"></label>
+ </div>
+ <div class="help">제외 키워드가 열 제목에 포함되면 해당 열은 이상값 검사에서 제외됩니다. 예: 몬스터ID, ItemID, Index, 번호 등</div>
+</div>
+
+<div id="singleMode" class="mode active">
+ <div class="panel">
+  <h2>단일 데이터 검사</h2>
+  <textarea id="inputSingle" placeholder="엑셀 표를 그대로 붙여넣으세요."></textarea>
+  <div class="controls">
+   <button onclick="runSingle()">이상값 검사</button>
+   <button class="secondary" onclick="clearAll()">초기화</button>
+   <button class="ghost" onclick="sampleSingle()">샘플 입력</button>
+  </div>
+ </div>
+</div>
+
+<div id="compareMode" class="mode">
+ <div class="grid2">
+  <div class="panel"><h2>수정 전 데이터</h2><textarea id="inputBefore" placeholder="수정 전 엑셀 표를 붙여넣으세요."></textarea></div>
+  <div class="panel"><h2>수정 후 데이터</h2><textarea id="inputAfter" placeholder="수정 후 엑셀 표를 붙여넣으세요."></textarea></div>
+ </div>
+ <div class="panel"><div class="controls">
+  <button onclick="runCompare()">수정 전/후 비교</button>
+  <button class="secondary" onclick="clearAll()">초기화</button>
+  <button class="ghost" onclick="sampleCompare()">샘플 입력</button>
+ </div></div>
+</div>
+
+<div id="summary" class="panel">검사 결과가 여기에 표시됩니다.</div>
+<div class="panel"><h2>이상값 / 변경값 목록</h2><div id="issues" class="table-box"></div></div>
+<div class="panel"><h2>전체 표 보기</h2><div id="result" class="table-box"></div></div>
+</div>
+
+<script>
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#039;")}
+function num(v){if(v==null)return null;let t=String(v).trim();if(!t)return null;let p=/%$/.test(t);t=t.replace(/,/g,"").replace(/%$/,"").replace(/[＋+]/g,"");if(t===""||t==="-"||t==="—")return null;let n=Number(t);return Number.isFinite(n)?(p?n/100:n):null}
+function med(a){if(!a.length)return null;let s=[...a].sort((x,y)=>x-y),m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]+s[m])/2}
+function q(a,r){if(!a.length)return null;let s=[...a].sort((x,y)=>x-y),p=(s.length-1)*r,b=Math.floor(p),d=p-b;return s[b+1]!==undefined?s[b]+d*(s[b+1]-s[b]):s[b]}
+function rows(raw){return raw.replace(/\r/g,"").split("\n").filter(l=>l.trim()!=="").map(l=>l.split("\t"))}
+function prep(raw){let all=rows(raw),h=$("hasHeader").checked,head=h?all[0]:[],data=h?all.slice(1):all;return{all,head,data,h}}
+function exKeys(){return $("excludeKeywords").value.split(",").map(x=>x.trim().toLowerCase()).filter(Boolean)}
+function excluded(head){let h=String(head||"").toLowerCase();return exKeys().some(k=>h.includes(k))}
+function modes(a){let m=new Map();a.forEach(v=>{let k=Number(v.toFixed(10));m.set(k,(m.get(k)||0)+1)});return [...m.entries()].sort((a,b)=>b[1]-a[1]).map(([value,count])=>({value,count}))}
+function typeOf(head,nums){
+ let h=String(head||"").toLowerCase();
+ if(/%|퍼센트|확률|비율|율|rate|ratio|percent|chance|증가율|감소율|공속|속도/.test(h)||nums.every(n=>Math.abs(n)<=1))return"비율 수치형";
+ if(/공격력|방어력|생명|체력|hp|mp|명중|회피|치명|관통|전투력|데미지|피해|atk|def|attack|defense/.test(h)||nums.filter(Number.isInteger).length/Math.max(nums.length,1)>=.8||Math.max(...nums.map(n=>Math.abs(n)),0)>10)return"일반 수치형";
+ return"일반형";
+}
+function stats(data,head){
+ let max=Math.max(...data.map(r=>r.length),head.length,0),out=[];
+ for(let c=0;c<max;c++){
+  let ns=[],entries=[];data.forEach((r,i)=>{let n=num(r[c]);if(n!==null){ns.push(n);entries.push({i,n,raw:r[c]})}});
+  let isEx=excluded(head[c]||`${c+1}열`),md=med(ns),dev=ns.map(n=>Math.abs(n-md)),mad=med(dev),q1=q(ns,.25),q3=q(ns,.75);
+  out[c]={head:head[c]||`${c+1}열`,nums:ns,entries,median:md,mad,q1,q3,iqr:q3!==null&&q1!==null?q3-q1:null,modes:modes(ns),type:isEx?"검사 제외":typeOf(head[c],ns),excluded:isEx};
+ }
+ return out;
+}
+function nearFreq(n,st){let f=st.modes.filter(m=>m.count>=2).map(m=>m.value);return f.length?Math.min(...f.map(v=>Math.abs(n-v))):Infinity}
+function judge(raw,r,st,sens){
+ let n=num(raw);if(n===null||!st||st.excluded||st.nums.length<4)return{level:"none",rs:[]};let rs=[],abs=Math.abs(n),md=Math.abs(st.median||0);
+ if(st.type==="비율 수치형"){let p95=q(st.nums.map(x=>Math.abs(x)),.95)||0;if(p95<=1&&abs>1&&abs>=p95*5)rs.push("비율 수치형 열에서 자리수 오류 의심")}
+ if(st.type==="일반 수치형"){if(md>=10&&abs>=md*5)rs.push("일반 수치형 열에서 과도하게 큰 값");if(md>=100&&abs>0&&abs<=md/10)rs.push("일반 수치형 열에서 과도하게 작은 값")}
+ let pos=st.entries.findIndex(e=>e.i===r);if(pos>0&&pos<st.entries.length-1){let nb=med([st.entries[pos-1].n,st.entries[pos+1].n]),rel=Math.abs(n-nb)/Math.max(Math.abs(nb),1e-9);if(rel>=(sens<=2?1.5:sens<=3?2.5:4))rs.push("주변 행 대비 급격한 변동")}
+ if(st.nums.length>=6){let top=st.modes.slice(0,5).reduce((a,m)=>a+m.count,0)/st.nums.length;if(top>=.7){let tol=st.type==="일반 수치형"?Math.max(md*(.03+sens*.01),3):Math.max(md*(.4+sens*.1),.03),one=st.modes.find(m=>m.value===Number(n.toFixed(10)))?.count===1;if(one&&nearFreq(n,st)>tol)rs.push("반복값 패턴에서 혼자 벗어남")}}
+ if(st.mad===0){if(Math.abs(n-st.median)>0&&nearFreq(n,st)>Math.max(md*.02,st.type==="일반 수치형"?5:.05))rs.push("반복 패턴에서 벗어남")}
+ else{let z=.6745*Math.abs(n-st.median)/st.mad;if(z>=sens+1.5)rs.push("열 내부 분포 대비 이상")}
+ rs=[...new Set(rs)];if(rs.length>=2||rs.some(x=>x.includes("자리수")||x.includes("과도하게")))return{level:"hard",rs};if(rs.length)return{level:"soft",rs};return{level:"none",rs:[]}
+}
+function issueTable(list,mode){
+ if(!list.length)return"<div style='padding:12px;color:#666'>표시할 후보가 없습니다.</div>";
+ let h="<table><thead><tr>";
+ h+=mode==="compare"?"<th>행</th><th>컬럼</th><th>수정 전</th><th>수정 후</th><th>변경량</th><th>변경률</th><th>사유</th>":"<th>행</th><th>컬럼</th><th>값</th><th>분류</th><th>사유</th>";
+ h+="</tr></thead><tbody>";
+ list.forEach(x=>{h+=mode==="compare"?`<tr><td>${x.row}</td><td>${esc(x.col)}</td><td>${esc(x.before)}</td><td class="${x.danger?"anomaly":"changed"}">${esc(x.after)}</td><td>${esc(x.diff)}</td><td>${esc(x.rate)}</td><td>${esc(x.reason)}</td></tr>`:`<tr><td>${x.row}</td><td>${esc(x.col)}</td><td class="${x.level==="hard"?"anomaly":"soft"}">${esc(x.value)}</td><td>${esc(x.type)}</td><td>${esc(x.reason)}</td></tr>`});
+ return h+"</tbody></table>";
+}
+function runSingle(){
+ let raw=$("inputSingle").value.trim();if(!raw){$("summary").textContent="붙여넣은 데이터가 없습니다.";return}
+ let p=prep(raw),st=stats(p.data,p.head),sens=Number($("sensitivity").value)||3,max=Math.max(...p.data.map(r=>r.length),p.head.length,0),issues=[],hard=0,soft=0;
+ let html="<table><thead><tr><th class='row-label'>행</th>";
+ for(let c=0;c<max;c++)html+=`<th>${esc(p.head[c]||`${c+1}열`)}<span class="meta">${st[c].type} · 숫자 ${st[c].nums.length}개</span></th>`;
+ html+="</tr></thead><tbody>";
+ p.data.forEach((r,i)=>{let rn=p.h?i+2:i+1;html+=`<tr><td class="row-label">${rn}</td>`;for(let c=0;c<max;c++){let v=r[c]??"",j=judge(v,i,st[c],sens),n=num(v),cls=st[c]?.excluded?"excluded":j.level==="hard"?"anomaly":j.level==="soft"?"soft":n===null?"nonnum":"";if(j.level==="hard")hard++;if(j.level==="soft")soft++;if(j.level!=="none")issues.push({row:rn,col:p.head[c]||`${c+1}열`,value:v,type:st[c].type,level:j.level,reason:j.rs.join(", ")});html+=`<td class="${cls}">${esc(v)}${j.rs[0]?`<span class="reason">${esc(j.rs[0])}</span>`:""}</td>`}html+="</tr>"});
+ $("result").innerHTML=html+"</tbody></table>";$("issues").innerHTML=issueTable(issues,"single");
+ let tags=st.map((s,i)=>`<span class="tag ${s.excluded?"blue":s.type==="비율 수치형"?"ok":s.type==="일반 수치형"?"warn":""}">${esc(p.head[i]||`${i+1}열`)}: ${s.type}</span>`).join("");
+ $("summary").innerHTML=`<strong>강한 이상값 후보 ${hard}개</strong>, 검토 후보 ${soft}개를 찾았습니다.<br>${tags}`;
+}
+function diff(b,a){let d=a-b,rate=b!==0?d/Math.abs(b)*100:Infinity;return{d,dt:(d>0?"+":"")+Number(d.toFixed(6)),rt:rate===Infinity?"-":(rate>0?"+":"")+Number(rate.toFixed(2))+"%",ra:Math.abs(rate)}}
+function runCompare(){
+ let br=$("inputBefore").value.trim(),ar=$("inputAfter").value.trim();if(!br||!ar){$("summary").textContent="수정 전/후 데이터를 모두 붙여넣어 주세요.";return}
+ let b=prep(br),a=prep(ar),head=a.head.length?a.head:b.head,st=stats(a.data,head),th=Number($("changeThreshold").value)||50,maxR=Math.max(b.data.length,a.data.length),maxC=Math.max(...b.data.map(r=>r.length),...a.data.map(r=>r.length),head.length,0),issues=[],changed=0,danger=0;
+ let html="<table><thead><tr><th class='row-label'>행</th>";for(let c=0;c<maxC;c++)html+=`<th>${esc(head[c]||`${c+1}열`)}<span class="meta">${st[c].type}</span></th>`;html+="</tr></thead><tbody>";
+ for(let r=0;r<maxR;r++){let rn=a.h?r+2:r+1;html+=`<tr><td class="row-label">${rn}</td>`;for(let c=0;c<maxC;c++){let bv=b.data[r]?.[c]??"",av=a.data[r]?.[c]??"",cls=st[c]?.excluded?"excluded":"",content=esc(av);if(!st[c]?.excluded&&String(bv)!==String(av)){changed++;let bn=num(bv),an=num(av);if(bn!==null&&an!==null){let df=diff(bn,an),dg=df.ra>=th;if(dg)danger++;cls=dg?"anomaly":"changed";issues.push({row:rn,col:head[c]||`${c+1}열`,before:bv,after:av,diff:df.dt,rate:df.rt,reason:dg?`변경률 ${th}% 이상`:"변경됨",danger:dg});content=`${esc(bv)} → ${esc(av)}<span class="reason">${esc(df.dt)} / ${esc(df.rt)}</span>`}else{cls="changed";issues.push({row:rn,col:head[c]||`${c+1}열`,before:bv,after:av,diff:"-",rate:"-",reason:"텍스트 변경",danger:false});content=`${esc(bv)} → ${esc(av)}`}}html+=`<td class="${cls}">${content}</td>`}html+="</tr>"}
+ $("result").innerHTML=html+"</tbody></table>";$("issues").innerHTML=issueTable(issues,"compare");
+ let tags=st.map((s,i)=>`<span class="tag ${s.excluded?"blue":s.type==="비율 수치형"?"ok":s.type==="일반 수치형"?"warn":""}">${esc(head[i]||`${i+1}열`)}: ${s.type}</span>`).join("");
+ $("summary").innerHTML=`<strong>급격한 변경 후보 ${danger}개</strong>, 전체 변경값 ${changed}개를 찾았습니다.<br>${tags}`;
+}
+function switchMode(m){$("singleMode").classList.toggle("active",m==="single");$("compareMode").classList.toggle("active",m==="compare");$("tabSingle").classList.toggle("active",m==="single");$("tabCompare").classList.toggle("active",m==="compare");clearOutput()}
+function clearOutput(){$("summary").textContent="검사 결과가 여기에 표시됩니다.";$("issues").innerHTML="";$("result").innerHTML=""}
+function clearAll(){$("inputSingle").value="";$("inputBefore").value="";$("inputAfter").value="";clearOutput()}
+function sampleSingle(){let s=[["장비명","ItemID","근거리 공격력(%)","근거리 공격력","명중","회피"],["A장비","10001","0.08","727","100","55"],["B장비","10002","0.08","727","100","55"],["C장비","10003","0.08","727","100","55"],["D장비","10004","0.15","730","103","58"],["E장비","10005","0.15","730","103","580"],["F장비","10006","1.5","730","103","58"]].map(r=>r.join("\t")).join("\n");$("inputSingle").value=s;$("hasHeader").checked=true;runSingle()}
+function sampleCompare(){let b=[["장비명","ItemID","근거리 공격력(%)","근거리 공격력","명중","회피"],["A장비","10001","0.08","727","100","55"],["B장비","10002","0.08","727","100","55"],["C장비","10003","0.08","727","100","55"],["D장비","10004","0.15","730","103","58"]].map(r=>r.join("\t")).join("\n");let a=[["장비명","ItemID","근거리 공격력(%)","근거리 공격력","명중","회피"],["A장비","10001","0.08","730","100","55"],["B장비","10002","0.08","730","100","55"],["C장비","10003","0.08","7300","100","55"],["D장비","10004","1.5","730","103","580"]].map(r=>r.join("\t")).join("\n");$("inputBefore").value=b;$("inputAfter").value=a;$("hasHeader").checked=true;switchMode("compare");runCompare()}
+</script>
+</body>
+</html>
